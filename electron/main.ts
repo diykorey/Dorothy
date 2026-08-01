@@ -15,6 +15,19 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 
+// Launched from a .desktop entry there is no TTY behind stdout/stderr, so any
+// log write can fail with EPIPE and take the app down. Ignore just that; other
+// stream errors still surface as before.
+// Adapted from davebulaval's Linux packaging work in #44.
+if (process.platform === 'linux') {
+  const ignoreEpipe = (err: NodeJS.ErrnoException) => {
+    if (err.code === 'EPIPE') return;
+    throw err;
+  };
+  process.stdout.on('error', ignoreEpipe);
+  process.stderr.on('error', ignoreEpipe);
+}
+
 // Types
 import type { AppSettings, AgentStatus } from './types';
 
@@ -95,6 +108,7 @@ import { registerTemplateHandlers } from './handlers/template-handlers';
 import { initVaultDb, closeVaultDb } from './services/vault-db';
 import { initAutoUpdater, checkForUpdates, setMainWindowGetter } from './services/update-checker';
 import { initKanbanAutomation, findMatchingAgent, createAgentForTask, startAgentForTask } from './services/kanban-automation';
+import { resolveShell } from './utils/resolve-shell';
 
 // Utils
 import {
@@ -431,7 +445,7 @@ app.whenReady().then(async () => {
       const pty = await import('node-pty');
 
       const id = uuidv4();
-      const shell = process.env.SHELL || '/bin/zsh';
+      const shell = resolveShell();
       let cwd = config.projectPath;
 
       if (!fs.existsSync(cwd)) {

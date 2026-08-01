@@ -2,10 +2,13 @@
   "name": "dorothy",
   "version": "1.2.9",
   "private": true,
+  "homepage": "https://github.com/Charlie85270/Dorothy",
+  "license": "MIT",
   "main": "electron/dist/main.js",
   "scripts": {
     "dev": "next dev",
     "dev:network": "next dev -H 0.0.0.0",
+    "dev:linux": "bash scripts/run-linux.sh",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
@@ -15,6 +18,8 @@
     "electron:dev": "concurrently \"npm run dev\" \"npm run electron:start\"",
     "electron:start": "wait-on http://localhost:3000 && tsc -p electron/tsconfig.json && NODE_ENV=development electron .",
     "electron:build": "bash -c 'set -e; mv src/app/api src/app/_api_backup; mv src/app/icon.tsx src/app/_icon_backup.tsx 2>/dev/null || true; trap \"mv src/app/_api_backup src/app/api 2>/dev/null; mv src/app/_icon_backup.tsx src/app/icon.tsx 2>/dev/null\" EXIT; ELECTRON_BUILD=1 next build; tsc -p electron/tsconfig.json; cd mcp-orchestrator && npm install && npm run build && cd ..; cd mcp-telegram && npm install && npm run build && cd ..; cd mcp-kanban && npm install && npm run build && cd ..; cd mcp-vault && npm install && npm run build && cd ..; cd mcp-socialdata && npm install && npm run build && cd ..; cd mcp-x && npm install && npm run build && cd ..; cd mcp-world && npm install && npm run build && cd ..; electron-builder --mac'",
+    "electron:build:linux": "bash scripts/build-linux.sh",
+    "electron:pack:linux": "bash scripts/build-linux.sh --dir",
     "electron:pack": "tsc -p electron/tsconfig.json && cd mcp-orchestrator && npm install && npm run build && cd .. && cd mcp-telegram && npm install && npm run build && cd .. && cd mcp-kanban && npm install && npm run build && cd .. && cd mcp-vault && npm install && npm run build && cd .. && cd mcp-socialdata && npm install && npm run build && cd .. && cd mcp-x && npm install && npm run build && cd .. && cd mcp-world && npm install && npm run build && cd .. && electron-builder --dir --mac"
   },
   "build": {
@@ -114,6 +119,57 @@
       "target": [
         "dmg",
         "zip"
+      ]
+    },
+    "linux": {
+      "category": "Development",
+      "icon": "public/icon-512.png",
+      "executableName": "dorothy",
+      "maintainer": "Charlie85270 <charlie85270@users.noreply.github.com>",
+      "synopsis": "Orchestrate Claude Code, Codex, Gemini and Grok agents",
+      "description": "A desktop app to orchestrate your Claude Code, Codex, Gemini, Grok and local agents. Deploy, monitor, and debug from one interface.",
+      "desktop": {
+        "StartupWMClass": "Dorothy",
+        "Keywords": "claude;agent;ai;orchestration;development;"
+      },
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "rpm",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "tar.gz",
+          "arch": [
+            "x64"
+          ]
+        }
+      ]
+    },
+    "deb": {
+      "depends": [
+        "libgtk-3-0 | libgtk-3-0t64",
+        "libnotify4",
+        "libnss3",
+        "libxss1",
+        "libxtst6",
+        "xdg-utils",
+        "libatspi2.0-0 | libatspi2.0-0t64",
+        "libuuid1",
+        "libsecret-1-0"
       ]
     },
     "dmg": {

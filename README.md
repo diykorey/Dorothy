@@ -535,7 +535,7 @@ MCP server for Twitter/X data via the SocialData API. See [SocialData (Twitter/X
 
 ### Prerequisites
 
-- **Node.js** 18+
+- **Node.js** 22 — the version pinned in `.nvmrc`
 - **npm** or yarn
 - **Claude Code CLI**: `npm install -g @anthropic-ai/claude-code`
 - **GitHub CLI** (`gh`) — required for GitHub automations
@@ -560,6 +560,81 @@ npm run electron:build        # Production build (DMG)
 Output in `release/`:
 - **macOS**: `release/mac-arm64/Dorothy.app` (Apple Silicon) or `release/mac/Dorothy.app` (Intel)
 - DMG installer included
+
+### Linux (Development)
+
+`scripts/run-linux.sh` takes a fresh checkout to a running app in one command:
+
+```bash
+npm run dev:linux                    # Electron dev mode
+npm run dev:linux -- --web           # Browser-only mode (http://localhost:3000)
+npm run dev:linux -- --skip-install  # Skip the dependency install step
+npm run dev:linux -- --help
+```
+
+The script checks prerequisites, installs dependencies when they are missing or
+stale, rebuilds the native modules against the Electron ABI, and starts
+`npm run electron:dev`. Ctrl-C stops the whole dev stack — no orphaned
+`next`/`electron` processes.
+
+**Requirements** (the script reports the exact `apt` line when something is missing):
+
+- **Node.js 22+** — the version in `.nvmrc`. Not in the Ubuntu/Debian archives, install it via [nvm](https://github.com/nvm-sh/nvm) or [NodeSource](https://github.com/nodesource/distributions).
+- **Build toolchain** — `sudo apt install -y build-essential python3`. `better-sqlite3` and `node-pty` have no prebuilt binaries for the Electron ABI, so they compile from source.
+
+**Notes:**
+
+- The Electron rebuild is slow, so it is cached with a stamp file
+  (`node_modules/.dorothy-electron-rebuild`) and only re-runs when the Electron
+  version or the Node ABI changes.
+- On Ubuntu 24.04+ (`kernel.apparmor_restrict_unprivileged_userns=1`) the kernel
+  blocks unprivileged user namespaces and Electron's sandbox fails to start. The
+  script detects this and exports `ELECTRON_DISABLE_SANDBOX=1`, printing a line
+  explaining what it did. On kernels without the restriction nothing changes.
+- Port 3000 must be free — `next dev` silently falls back to another port and the
+  Electron window would then wait forever for `http://localhost:3000`.
+
+This script covers development mode. To produce installable packages, see
+[Linux Packages](#linux-packages) below.
+
+### Linux Packages
+
+```bash
+npm run electron:build:linux              # All targets
+npm run electron:pack:linux               # Unpacked build only (fast, for testing)
+bash scripts/build-linux.sh AppImage deb  # Only specific targets
+bash scripts/build-linux.sh --help
+```
+
+Output in `release/` (x64):
+
+| Artifact | For |
+|---|---|
+| `Dorothy-<version>.AppImage` | No install, just `chmod +x` and run — on any distribution whose glibc is at least as new as the build host's (see the note below) |
+| `dorothy_<version>_amd64.deb` | Debian, Ubuntu, Mint |
+| `dorothy-<version>.x86_64.rpm` | Fedora, RHEL, openSUSE |
+| `dorothy-<version>.tar.gz` | Generic unpack-and-run archive |
+
+Building deb and rpm needs `fakeroot` and `rpm` on the build host:
+
+```bash
+sudo apt install -y fakeroot rpm
+```
+
+**Notes:**
+
+- Artifacts are built against the glibc of the build host, so they run on that
+  release and newer. Building on Ubuntu 24.04 produces packages that will not start
+  on Ubuntu 22.04 or Debian 12. Build inside `electronuserland/builder` if you need
+  to support older distributions.
+- The deb/rpm post-install script tests whether unprivileged user namespaces work
+  and only makes `chrome-sandbox` SUID root when they do not, so Electron's sandbox
+  stays enabled where possible. AppImage cannot do this — on kernels that restrict
+  unprivileged user namespaces (Ubuntu 24.04+), AppImage users may need to launch
+  with `--no-sandbox`.
+- Auto-updates need `latest-linux.yml` (generated into `release/`) published
+  alongside the artifacts on the GitHub release, otherwise the updater logs a 404
+  and falls back to the GitHub API.
 
 ### Web Browser (Development)
 
