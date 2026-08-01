@@ -80,12 +80,18 @@ export function joinLines(lines: string[]): string {
 }
 
 /**
- * Replace (or add) the single line Dorothy owns for `marker`.
+ * Build the single line Dorothy owns for `marker`.
  *
- * `schedule` must already have been checked with isValidCronExpression, and
- * `command` must be free of newlines — this function assembles the line but
- * cannot vet its parts.
+ * Every crontab line the app writes is assembled here, so this is where the
+ * line is vetted rather than in each caller. A newline anywhere in the schedule,
+ * the command (which embeds an id and a home directory — both legal places for a
+ * newline on Linux) or the marker would append extra crontab entries; '%'
+ * truncates the command and feeds the rest to it on stdin.
  */
 export function markedLine(schedule: string, command: string, marker: string): string {
-  return `${schedule} ${command} # ${marker}`;
+  const line = `${schedule} ${command} # ${marker}`;
+  if (/[\n\r%]/.test(line)) {
+    throw new Error(`Refusing to write an unsafe crontab line: ${JSON.stringify(line)}`);
+  }
+  return line;
 }

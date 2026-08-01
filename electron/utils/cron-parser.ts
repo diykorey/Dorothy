@@ -238,3 +238,45 @@ export function isValidCronExpression(expr: string): boolean {
 
   return fields.every((field, i) => isValidCronField(field, CRON_FIELDS[i]));
 }
+
+const CRON_MACRO_EXPANSIONS: Record<string, string> = {
+  '@yearly': '0 0 1 1 *',
+  '@annually': '0 0 1 1 *',
+  '@monthly': '0 0 1 * *',
+  '@weekly': '0 0 * * 0',
+  '@daily': '0 0 * * *',
+  '@midnight': '0 0 * * *',
+  '@hourly': '0 * * * *',
+};
+
+/**
+ * Rewrite a cron expression into plain numeric five-field form.
+ *
+ * launchd's StartCalendarInterval takes integers, so named weekdays and months
+ * and the @-macros have to be resolved before a plist can be built — feeding
+ * them to parseInt yields NaN and produces a plist launchd refuses.
+ *
+ * Returns null when there is no fixed calendar equivalent (@reboot), so the
+ * caller can report that instead of writing a broken job.
+ */
+export function normalizeCronForLaunchd(expr: string): string | null {
+  const trimmed = expr.trim().toLowerCase();
+
+  const macro = CRON_MACRO_EXPANSIONS[trimmed];
+  if (macro) return macro;
+  if (trimmed === '@reboot') return null;
+
+  const fields = expr.trim().split(/\s+/);
+  if (fields.length !== CRON_FIELDS.length) return null;
+
+  return fields
+    .map((field, i) => {
+      const spec = CRON_FIELDS[i];
+      if (!spec.names) return field;
+      return field.replace(/[a-z]+/gi, (token) => {
+        const named = spec.names!.indexOf(token.toLowerCase());
+        return named === -1 ? token : String(named + (spec.nameBase ?? 0));
+      });
+    })
+    .join(' ');
+}

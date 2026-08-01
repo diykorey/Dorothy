@@ -3,7 +3,7 @@ import { isValidCronExpression } from '../../../electron/utils/cron-parser';
 
 // The contract is deliberately "reject what is unsafe, plus what `crontab -`
 // itself rejects" — nothing stricter. Every expectation below was cross-checked
-// against `crontab -n` on Debian cron; being stricter than the real parser would
+// against `crontab -n` from Debian's `cron` package; being stricter than the real parser would
 // break schedules that used to work.
 
 describe('isValidCronExpression', () => {
@@ -77,5 +77,47 @@ describe('isValidCronExpression', () => {
     expect(isValidCronExpression('5/10 * * * *')).toBe(false);
     // Month names are not valid in the minute field.
     expect(isValidCronExpression('JAN * * * *')).toBe(false);
+  });
+});
+
+describe('normalizeCronForLaunchd', () => {
+  // launchd takes integers, so anything reaching the plist builder has to be
+  // numeric — parseInt('MON-FRI') is NaN and produces a plist launchd rejects.
+
+  it('resolves named weekdays and months to numbers', async () => {
+    // given
+    const { normalizeCronForLaunchd } = await import('../../../electron/utils/cron-parser');
+
+    // when -> then
+    expect(normalizeCronForLaunchd('0 9 * * MON-FRI')).toBe('0 9 * * 1-5');
+    expect(normalizeCronForLaunchd('0 9 * * mon')).toBe('0 9 * * 1');
+    expect(normalizeCronForLaunchd('* * * JAN-MAR *')).toBe('* * * 1-3 *');
+  });
+
+  it('expands @-macros', async () => {
+    // given
+    const { normalizeCronForLaunchd } = await import('../../../electron/utils/cron-parser');
+
+    // when -> then
+    expect(normalizeCronForLaunchd('@daily')).toBe('0 0 * * *');
+    expect(normalizeCronForLaunchd('@hourly')).toBe('0 * * * *');
+    expect(normalizeCronForLaunchd('@weekly')).toBe('0 0 * * 0');
+  });
+
+  it('returns null when there is no calendar equivalent', async () => {
+    // given
+    const { normalizeCronForLaunchd } = await import('../../../electron/utils/cron-parser');
+
+    // when -> then
+    expect(normalizeCronForLaunchd('@reboot')).toBeNull();
+    expect(normalizeCronForLaunchd('0 9 * *')).toBeNull();
+  });
+
+  it('leaves an already-numeric expression alone', async () => {
+    // given
+    const { normalizeCronForLaunchd } = await import('../../../electron/utils/cron-parser');
+
+    // when -> then
+    expect(normalizeCronForLaunchd('*/15 * * * *')).toBe('*/15 * * * *');
   });
 });

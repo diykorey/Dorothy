@@ -838,12 +838,6 @@ export function registerSchedulerHandlers(deps: SchedulerDeps): void {
       };
       schedules.push(newTask);
 
-      const claudeDir = path.join(os.homedir(), '.claude');
-      if (!fs.existsSync(claudeDir)) {
-        fs.mkdirSync(claudeDir, { recursive: true });
-      }
-      fs.writeFileSync(globalSchedulesPath, JSON.stringify(schedules, null, 2));
-
       // Resolve provider: agent's provider > default provider > 'claude'
       const taskProvider: AgentProvider = (config.agentId && deps.agents.get(config.agentId)?.provider)
         || resolveDefaultProvider(deps);
@@ -858,14 +852,20 @@ export function registerSchedulerHandlers(deps: SchedulerDeps): void {
         notifications: config.notifications || { telegram: false, slack: false },
         createdAt: new Date().toISOString(),
       };
-      saveSchedulerMetadata(metadata);
-
-      // Create platform-specific job
+      // Create the platform job first — a rejected schedule must not leave a
+      // task listed with nothing scheduled behind it.
       if (os.platform() === 'darwin') {
         await createLaunchdJob(taskId, schedule, config.projectPath, config.prompt, autonomous, taskProvider);
       } else {
         await createCronJob(taskId, schedule, config.projectPath, config.prompt, autonomous, taskProvider);
       }
+
+      const claudeDir = path.join(os.homedir(), '.claude');
+      if (!fs.existsSync(claudeDir)) {
+        fs.mkdirSync(claudeDir, { recursive: true });
+      }
+      fs.writeFileSync(globalSchedulesPath, JSON.stringify(schedules, null, 2));
+      saveSchedulerMetadata(metadata);
 
       return { success: true, taskId };
     } catch (err) {
@@ -1056,16 +1056,9 @@ export function registerSchedulerHandlers(deps: SchedulerDeps): void {
           // Create new launchd job with updated schedule
           await createLaunchdJob(taskId, schedule, projectPath, prompt, autonomous, taskProvider);
         } else {
-          // Remove old cron entry — createCronJob re-adds it below, and it also
-          // replaces any line already carrying this marker.
-          try {
-            const existing = await readCrontab();
-            await writeCrontab(joinLines(withoutMarkedLines(existing, schedulerCronMarker(taskId))));
-          } catch (err) {
-            console.error('Failed to remove old cron entry:', err);
-          }
-
-          // Create new cron job
+          // No separate removal step: createCronJob drops any line already
+          // carrying this marker before adding the new one. Removing first would
+          // unschedule the task whenever the new schedule is then rejected.
           await createCronJob(taskId, schedule, projectPath, prompt, autonomous, taskProvider);
         }
       }

@@ -4,7 +4,7 @@ import * as path from 'path';
 import * as os from 'os';
 import { spawn } from 'child_process';
 import { getProvider } from '../providers';
-import { isValidCronExpression } from '../utils/cron-parser';
+import { isValidCronExpression, normalizeCronForLaunchd } from '../utils/cron-parser';
 import { readCrontab, writeCrontab, withoutMarkedLines, hasMarkedLine, joinLines, markedLine } from '../utils/crontab';
 import type { AgentProvider } from '../types';
 
@@ -254,6 +254,8 @@ async function writeAutomationScript(automation: Automation): Promise<{
   errorLogPath: string;
   cronSchedule: string;
 }> {
+  assertSafeAutomationId(automation.id);
+
   const automationProvider: AgentProvider = automation.agent.provider || getDefaultProvider();
   const claudePath = await getCLIPath(automationProvider);
   const claudeDir = path.dirname(claudePath);
@@ -269,7 +271,8 @@ async function writeAutomationScript(automation: Automation): Promise<{
     }
     cronSchedule = automation.schedule.cron.trim().split(/\s+/).join(' ');
   } else {
-    cronSchedule = intervalToCron(automation.schedule.intervalMinutes || 60);
+    const minutes = Math.floor(Number(automation.schedule.intervalMinutes));
+    cronSchedule = intervalToCron(Number.isFinite(minutes) && minutes > 0 ? minutes : 60);
   }
 
   const logPath = path.join(os.homedir(), '.dorothy', 'logs', `automation-${automation.id}.log`);
@@ -316,7 +319,15 @@ async function writeAutomationScript(automation: Automation): Promise<{
 async function createAutomationLaunchdJob(automation: Automation): Promise<void> {
   const { scriptPath, logPath, errorLogPath, cronSchedule } = await writeAutomationScript(automation);
 
-  const [minute, hour, dayOfMonth, , dayOfWeek] = cronSchedule.split(' ');
+  // launchd wants integers, so named weekdays/months and @-macros are resolved
+  // first — parseInt on 'MON-FRI' yields NaN and produces a plist launchd
+  // rejects, which used to be swallowed and left the automation enabled with no
+  // job behind it.
+  const launchdSchedule = normalizeCronForLaunchd(cronSchedule);
+  if (launchdSchedule === null) {
+    throw new Error(`Schedule has no launchd calendar equivalent: ${JSON.stringify(cronSchedule)}`);
+  }
+  const [minute, hour, dayOfMonth, , dayOfWeek] = launchdSchedule.split(' ');
 
   // Build StartCalendarInterval or StartInterval
   const label = `com.dorothy.automation.${automation.id}`;
@@ -336,10 +347,17 @@ async function createAutomationLaunchdJob(automation: Automation): Promise<void>
   } else {
     // For cron-based, use StartCalendarInterval
     const calendarInterval: Record<string, number> = {};
-    if (minute !== '*' && !minute.includes('/')) calendarInterval.Minute = parseInt(minute, 10);
-    if (hour !== '*' && !hour.includes('/')) calendarInterval.Hour = parseInt(hour, 10);
-    if (dayOfMonth !== '*') calendarInterval.Day = parseInt(dayOfMonth, 10);
-    if (dayOfWeek !== '*') calendarInterval.Weekday = parseInt(dayOfWeek, 10);
+    // A field that is a list or a range has no single launchd value; skipping it
+    // means "every", which is the closest launchd can express. Never emit NaN.
+    const setField = (key: string, raw: string) => {
+      if (raw === '*' || raw.includes('/')) return;
+      const value = Number(raw);
+      if (Number.isInteger(value)) calendarInterval[key] = value;
+    };
+    setField('Minute', minute);
+    setField('Hour', hour);
+    setField('Day', dayOfMonth);
+    setField('Weekday', dayOfWeek);
 
     scheduleXml = `  <key>StartCalendarInterval</key>
   <dict>
@@ -374,8 +392,15 @@ ${scheduleXml}
   const uid = process.getuid?.() || 501;
   await new Promise<void>((resolve) => {
     const proc = spawn('launchctl', ['bootstrap', `gui/${uid}`, plistPath]);
-    proc.on('close', () => resolve());
-    proc.on('error', () => resolve());
+    let stderr = '';
+    proc.stderr?.on('data', (data) => { stderr += data; });
+    // Not fatal — bootstrap also returns non-zero when the job is already
+    // loaded — but silence here is how a broken plist went unnoticed.
+    proc.on('close', (code) => {
+      if (code !== 0) console.error(`launchctl bootstrap exited ${code}: ${stderr.trim()}`);
+      resolve();
+    });
+    proc.on('error', (err) => { console.error('launchctl bootstrap failed:', err); resolve(); });
   });
 }
 
@@ -604,12 +629,14 @@ export function registerAutomationHandlers(): void {
         return { success: false, error: 'Automation not found' };
       }
 
-      automations.splice(index, 1);
-      saveAutomations(automations);
-
-      // Remove the scheduled job (launchd on macOS, crontab elsewhere)
+      // Unregister before forgetting the automation: if the crontab write fails
+      // after the entry is gone from automations.json, the job keeps firing with
+      // no UI entry left to remove it.
       await unregisterAutomationJob(id);
       deleteAutomationScript(id);
+
+      automations.splice(index, 1);
+      saveAutomations(automations);
 
       return { success: true };
     } catch (err) {
