@@ -130,13 +130,16 @@ fi
 restore_sources
 trap - EXIT
 
+# On a tag build electron-builder defaults to --publish onTag and uploads to
+# build.publish (Charlie85270/dorothy), which a fork's token cannot write to.
+# This script only produces artifacts; the release upload is the workflow's job.
 log "Running electron-builder..."
 if [ "$DIR_ONLY" -eq 1 ]; then
-  npx electron-builder --linux --dir
+  npx electron-builder --linux --dir --publish never
 elif [ ${#TARGETS[@]} -gt 0 ]; then
-  npx electron-builder --linux "${TARGETS[@]}"
+  npx electron-builder --linux "${TARGETS[@]}" --publish never
 else
-  npx electron-builder --linux
+  npx electron-builder --linux --publish never
 fi
 
 log "Done. Artifacts in release/:"

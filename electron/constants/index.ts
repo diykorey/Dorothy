@@ -13,7 +13,7 @@ export const VAULT_DIR = path.join(DATA_DIR, 'vault');
 export const VAULT_DB_FILE = path.join(DATA_DIR, 'vault.db');
 export const API_TOKEN_FILE = path.join(DATA_DIR, 'api-token');
 
-export const GITHUB_REPO = 'Charlie85270/dorothy';
+export const GITHUB_REPO = 'diykorey/Dorothy';
 
 export const MIME_TYPES: { [key: string]: string } = {
   '.html': 'text/html',
