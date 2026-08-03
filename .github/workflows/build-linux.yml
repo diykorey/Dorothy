@@ -71,7 +71,11 @@ jobs:
           for deb in release/*.deb; do
             echo "=== $deb metadata ==="
             dpkg-deb --info "$deb"
-            entry=$(dpkg-deb --contents "$deb" | grep -m1 'opt/Dorothy/dorothy$' || true)
+            # Let dpkg-deb finish writing before grepping: piping into `grep -m1`
+            # closes the pipe on the first match and dpkg-deb reports a dead tar
+            # subprocess, which reads like a failure in the log but is not one.
+            contents=$(dpkg-deb --contents "$deb")
+            entry=$(grep -m1 'opt/Dorothy/dorothy$' <<<"$contents" || true)
             if [ -z "$entry" ]; then
               echo "ERROR: dorothy binary missing from $deb"
               fail=1

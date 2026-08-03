@@ -125,7 +125,8 @@
       "category": "Development",
       "icon": "public/icon-512.png",
       "executableName": "dorothy",
-      "maintainer": "Charlie85270 <charlie85270@users.noreply.github.com>",
+      "maintainer": "Andriy Andrunevchyn <andriy.andrunevchyn@soft-innovation.ch>",
+      "vendor": "Soft Innovation",
       "synopsis": "Orchestrate Claude Code, Codex, Gemini and Grok agents",
       "description": "A desktop app to orchestrate your Claude Code, Codex, Gemini, Grok and local agents. Deploy, monitor, and debug from one interface.",
       "desktop": {
