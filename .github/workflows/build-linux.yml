@@ -100,6 +100,23 @@ jobs:
         with:
           # Created as a draft so the assets can be checked before they go public.
           draft: true
+          name: Release ${{ github.ref_name }}
+          body: |
+            Linux packages (x64), built on Ubuntu.
+
+            | Artifact | For |
+            |---|---|
+            | `.AppImage` | No install — `chmod +x` and run |
+            | `.deb` | Debian, Ubuntu, Mint |
+            | `.rpm` | Fedora, RHEL, openSUSE |
+            | `.tar.gz` | Generic unpack-and-run archive |
+
+            Built against the glibc of Ubuntu 24.04, so they run on that release
+            and newer — not on Ubuntu 22.04 or Debian 12.
+
+            On kernels that restrict unprivileged user namespaces (Ubuntu 24.04+)
+            the AppImage may need `--no-sandbox`. The deb and rpm handle this in
+            their post-install script.
           files: |
             release/*.AppImage
             release/*.deb
