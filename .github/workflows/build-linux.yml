@@ -98,6 +98,8 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
+          # Created as a draft so the assets can be checked before they go public.
+          draft: true
           files: |
             release/*.AppImage
             release/*.deb
