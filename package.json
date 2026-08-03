@@ -27,8 +27,8 @@
     "productName": "Dorothy",
     "publish": {
       "provider": "github",
-      "owner": "Charlie85270",
-      "repo": "dorothy"
+      "owner": "diykorey",
+      "repo": "Dorothy"
     },
     "directories": {
       "output": "release"
