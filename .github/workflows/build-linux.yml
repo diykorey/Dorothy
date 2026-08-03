@@ -6,6 +6,8 @@ name: Build - Linux
 on:
   push:
     tags:
+      # Releases here are tagged bare (1.2.9); accept a v prefix too.
+      - '[0-9]+.[0-9]+.[0-9]+*'
       - 'v*'
   workflow_dispatch:
 
@@ -93,7 +95,7 @@ jobs:
           if-no-files-found: error
 
       - name: Upload to GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: |
