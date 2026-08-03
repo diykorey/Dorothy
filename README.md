@@ -542,9 +542,31 @@ MCP server for Twitter/X data via the SocialData API. See [SocialData (Twitter/X
 
 ### Download
 
-Download the latest release from [GitHub Releases](https://github.com/Charlie85270/Dorothy/releases).
+| Platform | Releases |
+|---|---|
+| macOS | [Charlie85270/Dorothy](https://github.com/Charlie85270/Dorothy/releases) |
+| Linux | [diykorey/Dorothy](https://github.com/diykorey/Dorothy/releases/latest) |
 
 > **macOS:** If "app is damaged", run `xattr -cr /Applications/Dorothy.app`
+
+**Linux packages** — 1.3.0, x64:
+
+| Artifact | For |
+|---|---|
+| [`Dorothy-1.3.0.AppImage`](https://github.com/diykorey/Dorothy/releases/download/1.3.0/Dorothy-1.3.0.AppImage) | No install — `chmod +x` and run |
+| [`dorothy_1.3.0_amd64.deb`](https://github.com/diykorey/Dorothy/releases/download/1.3.0/dorothy_1.3.0_amd64.deb) | Debian, Ubuntu, Mint |
+| [`dorothy-1.3.0.x86_64.rpm`](https://github.com/diykorey/Dorothy/releases/download/1.3.0/dorothy-1.3.0.x86_64.rpm) | Fedora, RHEL, openSUSE |
+| [`dorothy-1.3.0.tar.gz`](https://github.com/diykorey/Dorothy/releases/download/1.3.0/dorothy-1.3.0.tar.gz) | Generic unpack-and-run archive |
+
+```bash
+sudo apt install ./dorothy_1.3.0_amd64.deb     # Debian, Ubuntu, Mint
+sudo dnf install ./dorothy-1.3.0.x86_64.rpm    # Fedora, RHEL
+
+chmod +x Dorothy-1.3.0.AppImage && ./Dorothy-1.3.0.AppImage
+```
+
+These are built on Ubuntu 24.04, so they need a glibc at least that new — see
+[the notes under Linux Packages](#linux-packages) for the AppImage sandbox caveat.
 
 ### Build from Source
 
